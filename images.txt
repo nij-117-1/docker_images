@@ -1,0 +1,10 @@
+Fine-tuning images (GHCR, public, tag cca47d4ad98f29a89372232a96f6c33a6783bc7e)
+
+ghcr.io/nij-117-1/llamafactory-train:cca47d4ad98f29a89372232a96f6c33a6783bc7e
+ghcr.io/nij-117-1/nemo-train:cca47d4ad98f29a89372232a96f6c33a6783bc7e
+ghcr.io/nij-117-1/nemo-export:cca47d4ad98f29a89372232a96f6c33a6783bc7e
+ghcr.io/nij-117-1/model-downloader:cca47d4ad98f29a89372232a96f6c33a6783bc7e
+
+Used by the backend:
+BACKEND_NEMO_FINETUNE_NVIDIA_IMAGE=ghcr.io/nij-117-1/llamafactory-train:cca47d4ad98f29a89372232a96f6c33a6783bc7e
+BACKEND_NEMO_FINETUNE_MODEL_DOWNLOADER_IMAGE=ghcr.io/nij-117-1/model-downloader:cca47d4ad98f29a89372232a96f6c33a6783bc7e
