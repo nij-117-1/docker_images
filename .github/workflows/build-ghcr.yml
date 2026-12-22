@@ -34,7 +34,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        image: [llamafactory-train, nemo-train, nemo-export, model-downloader]
+        image: [llamafactory-train, nemo-train, nemo-export, model-downloader, vision-train]
     steps:
       - uses: actions/checkout@v4
 
