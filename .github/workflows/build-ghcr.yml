@@ -1,0 +1,83 @@
+# Builds each image in images/ on GitHub-hosted runners and pushes it to GHCR
+# (ghcr.io/<owner>/<image>). Authentication uses the built-in GITHUB_TOKEN, so no
+# extra secrets are needed. The jobs run in parallel, one per image.
+#
+# Runs on push to main when images/ or this workflow changes, or on demand from
+# Actions -> "Build images to GHCR" -> Run workflow.
+
+name: Build images to GHCR
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "images/**"
+      - ".github/workflows/build-ghcr.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-ghcr-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: ${{ matrix.image }}
+    runs-on: ubuntu-latest
+    # CUDA training images are large (torch cu130 wheels, several GB); allow time.
+    timeout-minutes: 180
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        image: [llamafactory-train, nemo-train, nemo-export, model-downloader]
+    steps:
+      - uses: actions/checkout@v4
+
+      # The hosted runner has about 14 GB free. The torch CUDA wheels need more,
+      # so remove preinstalled toolchains that these images do not use.
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc \
+            /opt/hostedtoolcache/CodeQL /usr/local/.ghcup
+          sudo docker image prune --all --force >/dev/null 2>&1 || true
+          df -h /
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Compute image reference
+        id: ref
+        run: |
+          owner="$(echo '${{ github.repository_owner }}' | tr '[:upper:]' '[:lower:]')"
+          echo "image=ghcr.io/${owner}/${{ matrix.image }}" >> "$GITHUB_OUTPUT"
+
+      - name: Build and push
+        uses: docker/build-push-action@v6
+        with:
+          # These Dockerfiles copy nothing from the repo, so the context is images/ only.
+          context: images
+          file: images/${{ matrix.image }}.Dockerfile
+          # CUDA images are built for amd64 only: the cu130 torch wheels for the
+          # NVIDIA GPU nodes, and an emulated arm64 torch install would be very slow.
+          platforms: linux/amd64
+          push: true
+          tags: |
+            ${{ steps.ref.outputs.image }}:latest
+            ${{ steps.ref.outputs.image }}:${{ github.sha }}
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+          cache-from: type=gha,scope=${{ matrix.image }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.image }}
+          provenance: false
