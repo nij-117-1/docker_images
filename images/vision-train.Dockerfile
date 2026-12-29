@@ -8,8 +8,9 @@
 # match backend/uv.lock (ultralytics 8.4.128, rfdetr 1.9.4,
 # opencv-python-headless 5.0.0.93, torch 2.13.0 with CUDA 13.0 wheels).
 #
-# The venv is at /opt/vision-venv and is first on PATH, so the job's `pip install`
-# finds the requirements already satisfied and does not reach the network.
+# The venv is at /opt/vision-venv and is first on PATH. The job installs a package
+# only when it cannot be imported, so with this image it installs nothing.
+# RF-DETR needs its `train` extra (PyTorch Lightning, torchmetrics, pycocotools).
 #
 #   docker build -f images/vision-train.Dockerfile \
 #     -t <registry>/vision-train:<tag> images
@@ -44,11 +45,11 @@ RUN python3 -m venv /opt/vision-venv \
       --index-url https://download.pytorch.org/whl/cu130 \
       --extra-index-url https://pypi.org/simple \
  && pip install \
-      ultralytics==8.4.128 rfdetr==1.9.4 \
+      ultralytics==8.4.128 'rfdetr[train,loggers]==1.9.4' \
       --extra-index-url https://pypi.org/simple \
  && pip uninstall -y opencv-python \
  && pip install --force-reinstall --no-deps opencv-python-headless==5.0.0.93 \
- && python -c "import torch, torchvision, ultralytics, rfdetr, cv2; \
+ && python -c "import torch, torchvision, ultralytics, rfdetr, pytorch_lightning, cv2; \
 print('torch', torch.__version__, 'cuda', torch.version.cuda); \
 print('ultralytics', ultralytics.__version__); print('opencv', cv2.__version__)"
 
